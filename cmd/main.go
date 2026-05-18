@@ -3,8 +3,11 @@ package main
 import (
 	"fmt"
 	"github.com/AlexeyChudov/url-shortener/internal/config"
+	mwLogger "github.com/AlexeyChudov/url-shortener/internal/http-server/middleware/logger"
 	sl "github.com/AlexeyChudov/url-shortener/internal/lib/logger/slog"
 	storage "github.com/AlexeyChudov/url-shortener/internal/storage/sqlite"
+	chi "github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 	_ "github.com/mattn/go-sqlite3"
 	"log/slog"
 	"os"
@@ -27,12 +30,21 @@ func main() {
 	log.Info("staring service ", slog.String("env", config.Env))
 	log.Debug("debug message")
 
-	storage, err := storage.New(config.Storagepath)
+	_, err := storage.New(config.Storagepath)
 	if err != nil {
 		log.Error("error creating storage", sl.Err(err))
 		os.Exit(1)
 	}
-	_ = storage
+	router := chi.NewRouter()
+	//чтоб иметь id запроса на случай, если нужно выяснить от какого запроса что сломалось
+	router.Use(middleware.RequestID)
+	router.Use(middleware.Logger)
+	router.Use(mwLogger.New(log))
+	//чтобы при панике в обработке запроса не падало все приложение
+	router.Use(middleware.Recoverer)
+	//для более удобной работы с url в хендлерах, привязка к chi
+	router.Use(middleware.URLFormat)
+
 }
 
 func setupLogger(env string) *slog.Logger {
