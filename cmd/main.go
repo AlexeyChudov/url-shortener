@@ -2,15 +2,18 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+
 	"github.com/AlexeyChudov/url-shortener/internal/config"
+	"github.com/AlexeyChudov/url-shortener/internal/http-server/handlers/url/save"
 	mwLogger "github.com/AlexeyChudov/url-shortener/internal/http-server/middleware/logger"
 	sl "github.com/AlexeyChudov/url-shortener/internal/lib/logger/slog"
 	storage "github.com/AlexeyChudov/url-shortener/internal/storage/sqlite"
 	chi "github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	_ "github.com/mattn/go-sqlite3"
-	"log/slog"
-	"os"
 )
 
 const (
@@ -30,7 +33,7 @@ func main() {
 	log.Info("staring service ", slog.String("env", config.Env))
 	log.Debug("debug message")
 
-	_, err := storage.New(config.Storagepath)
+	storage, err := storage.New(config.Storagepath)
 	if err != nil {
 		log.Error("error creating storage", sl.Err(err))
 		os.Exit(1)
@@ -44,6 +47,21 @@ func main() {
 	router.Use(middleware.Recoverer)
 	//для более удобной работы с url в хендлерах, привязка к chi
 	router.Use(middleware.URLFormat)
+
+	router.Post("/url", save.New(log, storage))
+
+	log.Info("Server started on ", slog.String("address", config.Address))
+
+	server := &http.Server{
+		Addr:         config.Address,
+		Handler:      router,
+		ReadTimeout:  config.Timeout,
+		WriteTimeout: config.Timeout,
+		IdleTimeout:  config.IdleTimeout,
+	}
+	if err = server.ListenAndServe(); err != nil {
+		log.Error("failed to start server", sl.Err(err))
+	}
 
 }
 

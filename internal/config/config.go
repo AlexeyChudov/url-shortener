@@ -1,13 +1,15 @@
 package config
 
 import (
-	"github.com/ilyakaznacheev/cleanenv"
 	"log"
 	"os"
 	"time"
+
+	"github.com/ilyakaznacheev/cleanenv"
 )
 
 type Config struct {
+	HTTPserver
 	Env         string `yaml:"env" env:"ENV" env-required:"true"`
 	Storagepath string `yaml:"storage_path" env-required:"true"`
 }
